@@ -6,6 +6,7 @@ apptainer run {{ '--nv' if job_config.gres else '' }} \
   --bind {{ container_config.model_dir }}:/data \
   {{ profile.cache_dir }}/images/{{ image.sif }} \
   /data/snapshots/{{ container_config['revision'] }} \
+  --served-model-name {{ model | shquote }} \
   --port $port \
   --revision {{ container_config.revision }} \
   --trust-remote-code \

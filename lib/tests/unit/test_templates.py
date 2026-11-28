@@ -112,6 +112,42 @@ def test_service_launch_flags_and_mounts(template, image_key, provider, expected
         assert "/mnt/audio:/data/audio" in mounts
 
 
+TEXT_GENERATION_TEMPLATES = [
+    ("text_generation_slurm.sh", "apptainer"),
+    ("text_generation_local.sh", "apptainer"),
+    ("text_generation_local.sh", "docker"),
+]
+
+
+@pytest.mark.parametrize("template,provider", TEXT_GENERATION_TEMPLATES)
+def test_model_served_under_its_repo_id(template, provider):
+    """vLLM is given a snapshot path, and without a served name it answers only
+    to that path, so a request naming the model gets a 404 (#567)."""
+    ctx = _ctx(provider, "text_generation")
+    ctx["model"] = "TinyLlama/TinyLlama-1.1B-Chat-v1.0"
+
+    rendered = _render(template, **ctx)
+    args = shlex.split((rendered + "\n").replace("\\\n", " "), comments=True)
+
+    i = args.index("--served-model-name")
+    assert args[i + 1] == "TinyLlama/TinyLlama-1.1B-Chat-v1.0"
+
+
+@pytest.mark.parametrize("template,provider", TEXT_GENERATION_TEMPLATES)
+def test_launch_kwargs_served_name_wins(template, provider):
+    """vLLM keeps the last --served-model-name, so one passed through
+    launch_kwargs must come after the template's."""
+    ctx = _ctx(provider, "text_generation")
+    ctx["model"] = "TinyLlama/TinyLlama-1.1B-Chat-v1.0"
+    ctx["container_config"].launch_kwargs = "--served-model-name tinyllama"
+
+    rendered = _render(template, **ctx)
+    args = shlex.split((rendered + "\n").replace("\\\n", " "), comments=True)
+
+    names = [args[i + 1] for i, a in enumerate(args) if a == "--served-model-name"]
+    assert names == ["TinyLlama/TinyLlama-1.1B-Chat-v1.0", "tinyllama"]
+
+
 # ---------------------------------------------------------------------------
 # Batch job templates (tigerflow-ml container)
 # ---------------------------------------------------------------------------

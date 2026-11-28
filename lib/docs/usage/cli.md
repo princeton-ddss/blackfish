@@ -412,7 +412,7 @@ A successful response will look like this:
   "id": "chatcmpl-b6452981728f4f3cb563960d6639f8a4",
   "object": "chat.completion",
   "created": 1747826716,
-  "model": "/data/snapshots/fe8a4ea1ffedaf415f4da2f062534de366a451e6",
+  "model": "TinyLlama/TinyLlama-1.1B-Chat-v1.0",
   "choices": [
     {
       "index": 0,

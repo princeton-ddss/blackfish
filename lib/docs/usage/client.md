@@ -175,7 +175,14 @@ To send requests to a service, use `service.url`:
 from openai import OpenAI
 
 client = OpenAI(base_url=f"{service.url}/v1", api_key="EMPTY")
+completion = client.chat.completions.create(
+    model=service.model,
+    messages=[{"role": "user", "content": "Hello!"}],
+)
 ```
+
+A text generation service answers to the model it was launched with, so
+`service.model` is the name to request.
 
 `url` is always a `localhost` address. For a Slurm service, requests travel
 through an SSH tunnel, so `service.host` is the cluster's **login node**, not

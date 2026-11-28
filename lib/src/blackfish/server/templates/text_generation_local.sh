@@ -7,6 +7,7 @@ docker run -d {{ '--runtime nvidia --gpus all' if job_config.gres else '' }} \
   --name {{ name }} \
   {{ image.docker_ref }} \
   /data/snapshots/{{ container_config['revision'] }} \
+  --served-model-name {{ model | shquote }} \
   --port {{ container_config.port }} \
   --revision {{ container_config.revision }} \
   --trust-remote-code \
@@ -18,6 +19,7 @@ apptainer instance run {{ ' --nv' if job_config.gres > 0 else '' }} \
   {{ profile.cache_dir }}/images/{{ image.sif }} \
   {{ name }} \
   /data/snapshots/{{ container_config['revision'] }} \
+  --served-model-name {{ model | shquote }} \
   --port {{ container_config.port }} \
   --revision {{ container_config.revision }} \
   --trust-remote-code \

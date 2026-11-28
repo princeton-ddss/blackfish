@@ -201,53 +201,6 @@ def test_batch_local_renders_apptainer_run():
     assert "docker run" not in rendered
 
 
-# (template, image_key, provider, flag) — speech-recognition-inference takes
-# its token as --auth-token.
-API_KEY_TEMPLATES = [
-    ("speech_recognition_slurm.sh", "speech_recognition", "apptainer", "--auth-token"),
-    ("speech_recognition_local.sh", "speech_recognition", "docker", "--auth-token"),
-    ("speech_recognition_local.sh", "speech_recognition", "apptainer", "--auth-token"),
-]
-
-
-@pytest.mark.parametrize("template,image_key,provider,flag", API_KEY_TEMPLATES)
-def test_no_auth_flag_when_no_api_key(template, image_key, provider, flag):
-    """An unset key emits nothing — not an empty flag."""
-    ctx = _ctx(provider, image_key)
-    ctx["container_config"].api_key = None
-
-    rendered = _render(template, **ctx)
-
-    assert flag not in rendered
-
-
-@pytest.mark.parametrize("template,image_key,provider,flag", API_KEY_TEMPLATES)
-def test_auth_flag_rendered_when_api_key_set(template, image_key, provider, flag):
-    ctx = _ctx(provider, image_key)
-    ctx["container_config"].api_key = "sk-secret"
-
-    rendered = _render(template, **ctx)
-
-    assert f"{flag} sk-secret" in rendered
-
-
-@pytest.mark.parametrize("template,image_key,provider,flag", API_KEY_TEMPLATES)
-def test_api_key_is_shell_quoted(template, image_key, provider, flag):
-    """The key is interpolated into a script that runs as the user.
-
-    Without quoting, a key containing `;` or a space would execute as shell
-    rather than being passed as one argument.
-    """
-    nasty = "a b;touch /tmp/pwned"
-    ctx = _ctx(provider, image_key)
-    ctx["container_config"].api_key = nasty
-
-    rendered = _render(template, **ctx)
-
-    assert f"{flag} {shlex.quote(nasty)}" in rendered
-    assert f"{flag} {nasty}" not in rendered
-
-
 # (template, image_key, provider, name, flag) — the server reads its key from
 # the variable `name`; `flag` is the command-line option it must not appear as.
 # Apptainer passes APPTAINERENV_<NAME> into the container as <NAME>.
@@ -272,6 +225,27 @@ KEY_TEMPLATES = [
         "docker",
         "VLLM_API_KEY",
         "--api-key",
+    ),
+    (
+        "speech_recognition_slurm.sh",
+        "speech_recognition",
+        "apptainer",
+        "SRI_TOKEN",
+        "--auth-token",
+    ),
+    (
+        "speech_recognition_local.sh",
+        "speech_recognition",
+        "apptainer",
+        "SRI_TOKEN",
+        "--auth-token",
+    ),
+    (
+        "speech_recognition_local.sh",
+        "speech_recognition",
+        "docker",
+        "SRI_TOKEN",
+        "--auth-token",
     ),
 ]
 

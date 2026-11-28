@@ -2,6 +2,9 @@
 {% block command %}
 
 XDG_RUNTIME_DIR=""
+{%- if container_config.api_key %}
+export APPTAINERENV_SRI_TOKEN={{ container_config.api_key | shquote }}
+{%- endif %}
 
 apptainer run {{ ' --nv' if job_config.gres > 0 else '' }} \
   --env PYTHONNOUSERSITE=1 \
@@ -13,8 +16,5 @@ apptainer run {{ ' --nv' if job_config.gres > 0 else '' }} \
   --model-id {{ model }} \
   --revision {{ container_config.revision }} \
   --host 0.0.0.0 \
-{%- if container_config.api_key %}
-  --auth-token {{ container_config.api_key | shquote }} \
-{%- endif %}
   --port $port
 {%- endblock %}

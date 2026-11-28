@@ -1,8 +1,18 @@
 {% extends "base_local.sh" %}
 {% block command %}
+{%- if container_config.api_key %}
+{%- if provider == "docker" %}
+export SRI_TOKEN={{ container_config.api_key | shquote }}
+{%- else %}
+export APPTAINERENV_SRI_TOKEN={{ container_config.api_key | shquote }}
+{%- endif %}
+{%- endif %}
 {%- if provider == "docker" %}
 docker run -d {{ '--runtime nvidia --gpus all' if job_config.gres else '' }} \
   -p {{ container_config.port }}:{{ container_config.port }} \
+{%- if container_config.api_key %}
+  -e SRI_TOKEN \
+{%- endif %}
   -v {{ mount }}:/data/audio \
   -v {{ container_config.model_dir }}:/data/models \
   --name {{ name }} \
@@ -14,9 +24,6 @@ docker run -d {{ '--runtime nvidia --gpus all' if job_config.gres else '' }} \
   --revision {{container_config.revision }} \
   {%- endif %}
   --host 0.0.0.0 \
-{%- if container_config.api_key %}
-  --auth-token {{ container_config.api_key | shquote }} \
-{%- endif %}
   --port {{ container_config.port }}
 {%- elif provider == 'apptainer' %}
 apptainer instance run {{ ' --nv' if job_config.gres > 0 else '' }} \
@@ -32,9 +39,6 @@ apptainer instance run {{ ' --nv' if job_config.gres > 0 else '' }} \
   --revision {{ container_config.revision }}\
   {%- endif %}
   --host 0.0.0.0 \
-{%- if container_config.api_key %}
-  --auth-token {{ container_config.api_key | shquote }} \
-{%- endif %}
   --port {{ container_config.port }}
 {%- endif %}
 {%- endblock %}

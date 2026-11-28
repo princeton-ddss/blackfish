@@ -1489,4 +1489,5 @@ class TestServiceApiKey:
 
             result = cli_runner.invoke(main, cmd)
 
-        assert "--api-key sk-secret" in result.output
+        assert "export APPTAINERENV_VLLM_API_KEY=sk-secret" in result.output
+        assert "--api-key sk-secret" not in result.output

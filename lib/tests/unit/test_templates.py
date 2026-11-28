@@ -201,11 +201,9 @@ def test_batch_local_renders_apptainer_run():
     assert "docker run" not in rendered
 
 
-# (template, image_key, provider, flag) — the two images disagree on the flag
-# name: vLLM takes --api-key, speech-recognition-inference --auth-token.
+# (template, image_key, provider, flag) — speech-recognition-inference takes
+# its token as --auth-token.
 API_KEY_TEMPLATES = [
-    ("text_generation_slurm.sh", "text_generation", "apptainer", "--api-key"),
-    ("text_generation_local.sh", "text_generation", "docker", "--api-key"),
     ("speech_recognition_slurm.sh", "speech_recognition", "apptainer", "--auth-token"),
     ("speech_recognition_local.sh", "speech_recognition", "docker", "--auth-token"),
     ("speech_recognition_local.sh", "speech_recognition", "apptainer", "--auth-token"),
@@ -248,3 +246,80 @@ def test_api_key_is_shell_quoted(template, image_key, provider, flag):
 
     assert f"{flag} {shlex.quote(nasty)}" in rendered
     assert f"{flag} {nasty}" not in rendered
+
+
+# (template, image_key, provider, name, flag) — the server reads its key from
+# the variable `name`; `flag` is the command-line option it must not appear as.
+# Apptainer passes APPTAINERENV_<NAME> into the container as <NAME>.
+KEY_TEMPLATES = [
+    (
+        "text_generation_slurm.sh",
+        "text_generation",
+        "apptainer",
+        "VLLM_API_KEY",
+        "--api-key",
+    ),
+    (
+        "text_generation_local.sh",
+        "text_generation",
+        "apptainer",
+        "VLLM_API_KEY",
+        "--api-key",
+    ),
+    (
+        "text_generation_local.sh",
+        "text_generation",
+        "docker",
+        "VLLM_API_KEY",
+        "--api-key",
+    ),
+]
+
+
+def _exported(provider: str, name: str) -> str:
+    return name if provider == "docker" else f"APPTAINERENV_{name}"
+
+
+@pytest.mark.parametrize("template,image_key,provider,name,flag", KEY_TEMPLATES)
+def test_no_key_when_no_api_key(template, image_key, provider, name, flag):
+    """An unset key emits nothing — no empty export, no flag."""
+    ctx = _ctx(provider, image_key)
+    ctx["container_config"].api_key = None
+
+    rendered = _render(template, **ctx)
+
+    assert name not in rendered
+    assert flag not in rendered
+
+
+@pytest.mark.parametrize("template,image_key,provider,name,flag", KEY_TEMPLATES)
+def test_key_passed_by_environment(template, image_key, provider, name, flag):
+    """The key never reaches the server's command line, where `ps` shows it to
+    every user on the node."""
+    ctx = _ctx(provider, image_key)
+    ctx["container_config"].api_key = "sk-secret"
+
+    rendered = _render(template, **ctx)
+
+    assert f"export {_exported(provider, name)}=sk-secret" in rendered
+    assert flag not in rendered
+    if provider == "docker":
+        # The name alone: docker reads the value from its own environment.
+        assert f"-e {name} \\" in rendered
+
+
+@pytest.mark.parametrize("template,image_key,provider,name,flag", KEY_TEMPLATES)
+def test_key_export_is_shell_quoted(template, image_key, provider, name, flag):
+    """The key is interpolated into a script that runs as the user.
+
+    Without quoting, a key containing `;` or a space would execute as shell
+    rather than being exported as one value.
+    """
+    nasty = "a b;touch /tmp/pwned"
+    ctx = _ctx(provider, image_key)
+    ctx["container_config"].api_key = nasty
+
+    rendered = _render(template, **ctx)
+
+    assert f"export {_exported(provider, name)}={shlex.quote(nasty)}" in rendered
+    assert nasty not in rendered.replace(shlex.quote(nasty), "")
